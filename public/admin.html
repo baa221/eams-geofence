@@ -435,6 +435,20 @@
     }
     document.getElementById('adminName').innerText = user.full_name;
 
+    // Request Mobile/Browser System Notification Permission
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+
+    let lastAdminAlertCount = 0;
+    function showAdminAlert(title, body) {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification(title, { body });
+        } catch (e) {}
+      }
+    }
+
     let allEmployees = [];
     let allAttendance = [];
     let filteredAttendance = [];
@@ -674,6 +688,12 @@
         bellCount.innerText = pending.length;
         sideBadge.style.display = 'inline-block';
         sideBadge.innerText = pending.length;
+
+        if (pending.length > lastAdminAlertCount) {
+          showAdminAlert('EAMS New Leave Request', `${pending.length} pending leave request(s) waiting for review.`);
+        }
+        lastAdminAlertCount = pending.length;
+
         notifList.innerHTML = pending.map(p => `
           <div class="notif-item" onclick="switchTab('leaves', 'Permission & Leave Inbox', document.getElementById('nav-leaves'))">
             <b>${p.full_name}</b> &bull; ${p.leave_type}<br>
@@ -683,6 +703,7 @@
       } else {
         bellCount.style.display = 'none';
         sideBadge.style.display = 'none';
+        lastAdminAlertCount = 0;
         notifList.innerHTML = '<div style="padding:16px; text-align:center; color:#64748b; font-size:13px;">No pending messages</div>';
       }
 
@@ -941,7 +962,7 @@
       }
     }
 
-    setInterval(loadAdminLeaves, 15000);
+    setInterval(loadAdminLeaves, 10000);
 
     loadStats();
     loadOffice();
