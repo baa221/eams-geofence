@@ -257,6 +257,20 @@
     }
     document.getElementById('empTitle').innerText = user.full_name;
 
+    // Request Mobile/Browser System Notification Permission
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+
+    let lastAlertedCount = 0;
+    function showMobileAlert(title, body) {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification(title, { body });
+        } catch (e) {}
+      }
+    }
+
     let unreadLeaves = [];
     let allAnnouncements = [];
 
@@ -482,6 +496,11 @@
         bellCount.style.display = 'inline-block';
         bellCount.innerText = totalUnread;
 
+        if (totalUnread > lastAlertedCount) {
+          showMobileAlert('EAMS New Message', `You have ${totalUnread} unread message(s) from Admin.`);
+        }
+        lastAlertedCount = totalUnread;
+
         const annItems = unreadAnns.map(a => `
           <div class="notif-item" onclick="switchTab('announcements', 'Announcements & Inbox', document.getElementById('nav-announcements'))">
             <b>${a.recipient_id ? 'Direct Message' : 'Announcement'}:</b> ${a.title}<br>
@@ -499,6 +518,7 @@
         notifList.innerHTML = annItems + leaveItems;
       } else {
         bellCount.style.display = 'none';
+        lastAlertedCount = 0;
         notifList.innerHTML = '<div style="padding:16px; text-align:center; color:#64748b; font-size:13px;">No new notifications</div>';
       }
     }
@@ -532,7 +552,7 @@
     setInterval(() => {
       loadMyLeaves();
       loadAnnouncements();
-    }, 15000);
+    }, 10000);
 
     loadHistory();
     loadAnnouncements();
