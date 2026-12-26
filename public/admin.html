@@ -1,1 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EAMS - Admin Portal</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --dark: #0f172a;
+      --dark-hover: #1e293b;
+      --bg: #f1f5f9;
+      --white: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; overflow-x: hidden; }
+
+    /* Sidebar & Mobile Drawer */
+    .sidebar { width: 250px; background: var(--dark); color: white; display: flex; flex-direction: column; justify-content: space-between; position: fixed; top: 0; left: 0; height: 100vh; z-index: 1100; transition: transform 0.3s ease; }
+    .brand { padding: 20px; font-size: 20px; font-weight: 700; background: var(--dark-hover); border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
+    .close-sidebar { display: none; background: none; border: none; color: white; font-size: 22px; cursor: pointer; }
+    .nav-menu { list-style: none; padding: 15px 0; flex-grow: 1; }
+    .nav-item { padding: 14px 22px; cursor: pointer; font-size: 15px; color: #cbd5e1; display: flex; justify-content: space-between; align-items: center; transition: 0.2s; border-left: 4px solid transparent; }
+    .nav-item:hover, .nav-item.active { background: var(--dark-hover); color: white; border-left-color: #3b82f6; font-weight: 600; }
+    .nav-badge { background: #ef4444; color: white; font-size: 11px; font-weight: bold; padding: 2px 8px; border-radius: 12px; display: none; }
+    .sidebar-footer { padding: 20px; border-top: 1px solid #334155; }
+    .logout-btn { width: 100%; padding: 11px; background: #ef4444; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1050; }
+    .overlay.show { display: block; }
+
+    /* Main Content */
+    .main-wrapper { margin-left: 250px; flex-grow: 1; display: flex; flex-direction: column; width: calc(100% - 250px); max-width: 100%; }
+    .topbar { background: var(--white); padding: 14px 24px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 900; }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .menu-toggle { display: none; background: #f8fafc; border: 1px solid var(--border); padding: 6px 10px; border-radius: 6px; font-size: 18px; cursor: pointer; }
+    .topbar h2 { font-size: 18px; color: var(--dark); }
+    .topbar-right { display: flex; align-items: center; gap: 14px; position: relative; }
+    .admin-badge { background: #e2e8f0; padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: 600; color: #334155; }
+
+    /* Notification Bell */
+    .notif-btn { position: relative; background: #f8fafc; border: 1px solid #cbd5e1; padding: 7px 11px; border-radius: 8px; cursor: pointer; font-size: 16px; }
+    .notif-count { position: absolute; top: -6px; right: -6px; background: #ef4444; color: white; font-size: 11px; font-weight: bold; padding: 2px 6px; border-radius: 50%; display: none; }
+    .notif-dropdown { position: absolute; top: 46px; right: 0; width: 310px; max-width: 90vw; background: white; border-radius: 10px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); border: 1px solid var(--border); display: none; z-index: 1000; overflow: hidden; }
+    .notif-dropdown.show { display: block; }
+    .notif-header { background: #f8fafc; padding: 12px 15px; font-weight: bold; font-size: 14px; border-bottom: 1px solid var(--border); }
+    .notif-list { max-height: 260px; overflow-y: auto; }
+    .notif-item { padding: 12px 15px; border-bottom: 1px solid #f1f5f9; font-size: 13px; cursor: pointer; word-break: break-word; }
+    .notif-item:hover { background: #f8fafc; }
+
+    .content { padding: 24px; max-width: 1100px; width: 100%; margin: 0 auto; }
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+
+    /* Summary Cards */
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+    .stat-card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); border-top: 4px solid #3b82f6; }
+    .stat-card.present { border-top-color: #16a34a; }
+    .stat-card.late { border-top-color: #eab308; }
+    .stat-card.absent { border-top-color: #dc2626; }
+    .stat-card h3 { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-card p { margin-top: 8px; font-size: 28px; font-weight: bold; color: var(--dark); }
+
+    /* Cards & Forms */
+    .card { background: white; padding: 22px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); margin-bottom: 22px; max-width: 100%; }
+    .card h3 { font-size: 17px; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); color: var(--dark); }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; color: #475569; }
+    input, select, textarea { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; font-family: inherit; }
+    .btn-row { display: flex; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+    button.primary { padding: 11px 20px; background: var(--primary); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; }
+    button.secondary { padding: 11px 20px; background: #059669; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; }
+    button.reset-btn { padding: 10px 16px; background: #64748b; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; }
+    button.delete-btn, button.reject-btn { background: #ef4444; color: white; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; }
+    button.approve-btn { background: #16a34a; color: white; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 600; }
+    .msg { margin-top: 12px; font-size: 14px; font-weight: 600; }
+
+    /* Modern Inbox & Announcement Cards */
+    .msg-thread-list { display: flex; flex-direction: column; gap: 16px; width: 100%; }
+    .thread-card { border: 1px solid var(--border); border-radius: 10px; padding: 18px; background: #ffffff; width: 100%; overflow: hidden; }
+    .thread-card.pending { border-left: 4px solid #eab308; background: #fefce8; }
+    .thread-card.announce { border-left: 4px solid #2563eb; background: #f8fafc; }
+    .thread-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .thread-emp { font-weight: 700; font-size: 15px; color: var(--dark); }
+    .thread-dates { font-size: 12px; color: var(--muted); background: #f1f5f9; padding: 4px 10px; border-radius: 6px; }
+    .bubble-emp { background: #ffffff; padding: 12px 14px; border-radius: 8px; font-size: 14px; color: #334155; border: 1px solid #e2e8f0; margin-bottom: 12px; word-break: break-word; overflow-wrap: anywhere; line-height: 1.5; }
+    .reply-box { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .reply-box input { flex: 1; min-width: 200px; background: white; }
+    .bubble-admin { background: #f0fdf4; padding: 10px 14px; border-radius: 8px; font-size: 13px; color: #166534; border: 1px solid #bbf7d0; word-break: break-word; overflow-wrap: anywhere; line-height: 1.5; }
+    .bubble-admin.rejected { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+
+    /* Filter Bar */
+    .filter-bar { display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; align-items: flex-end; background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px solid var(--border); }
+    .filter-group { flex: 1; min-width: 150px; }
+
+    /* Responsive Tables */
+    .table-wrap { overflow-x: auto; width: 100%; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 550px; }
+    th, td { padding: 12px 15px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: #f8fafc; color: #475569; font-weight: 600; }
+    .badge { padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; }
+    .badge-ontime, .badge-approved { background: #dcfce7; color: #166534; }
+    .badge-late, .badge-pending { background: #fef9c3; color: #854d0e; }
+    .badge-rejected { background: #fee2e2; color: #991b1b; }
+    .badge-all { background: #dbeafe; color: #1e40af; }
+    .badge-direct { background: #f3e8ff; color: #6b21a8; }
+
+    /* Mobile Breakpoint */
+    @media (max-width: 768px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .close-sidebar { display: block; }
+      .main-wrapper { margin-left: 0; width: 100%; }
+      .menu-toggle { display: block; }
+      .stats-grid { grid-template-columns: 1fr 1fr; }
+      .form-grid { grid-template-columns: 1fr; }
+      .content { padding: 16px; }
+      .topbar { padding: 12px 16px; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+  <!-- Left Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div>
+      <div class="brand">
+        <span>EAMS Admin</span>
+        <button class="close-sidebar" onclick="toggleSidebar()">&times;</button>
+      </div>
+      <ul class="nav-menu">
+        <li class="nav-item active" id="nav-dashboard" onclick="switchTab('dashboard', 'Dashboard Overview', this)"><span>Dashboard</span></li>
+        <li class="nav-item" id="nav-employees" onclick="switchTab('employees', 'Manage Employees', this)"><span>Employees</span></li>
+        <li class="nav-item" id="nav-announcements" onclick="switchTab('announcements', 'Announcements & Direct Messages', this)"><span>Announcements</span></li>
+        <li class="nav-item" id="nav-leaves" onclick="switchTab('leaves', 'Permission & Leave Inbox', this)">
+          <span>Leave Inbox</span>
+          <span class="nav-badge" id="sidebarLeaveBadge">0</span>
+        </li>
+        <li class="nav-item" id="nav-geofence" onclick="switchTab('geofence', 'Geofence & Shift Settings', this)"><span>Geofence Settings</span></li>
+        <li class="nav-item" id="nav-attendance" onclick="switchTab('attendance', 'Attendance Logs & Export', this)"><span>Attendance Logs</span></li>
+        <li class="nav-item" id="nav-security" onclick="switchTab('security', 'Profile & Security', this)"><span>Profile & Security</span></li>
+      </ul>
+    </div>
+    <div class="sidebar-footer">
+      <button class="logout-btn" onclick="logout()">Logout</button>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="main-wrapper">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="menu-toggle" onclick="toggleSidebar()">&#9776;</button>
+        <h2 id="pageTitle">Dashboard Overview</h2>
+      </div>
+      <div class="topbar-right">
+        <button class="notif-btn" onclick="toggleNotifDropdown()">
+          &#128276;
+          <span class="notif-count" id="bellCount">0</span>
+        </button>
+        <div class="notif-dropdown" id="notifDropdown">
+          <div class="notif-header">New Leave Messages</div>
+          <div class="notif-list" id="notifList"></div>
+        </div>
+        <span class="admin-badge" id="adminName">Admin</span>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- 1. DASHBOARD VIEW -->
+      <section id="view-dashboard" class="view-section active">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <h3>Total Employees</h3>
+            <p id="statTotal">0</p>
+          </div>
+          <div class="stat-card present">
+            <h3>Present Today</h3>
+            <p id="statPresent">0</p>
+          </div>
+          <div class="stat-card late">
+            <h3>Late Today</h3>
+            <p id="statLate">0</p>
+          </div>
+          <div class="stat-card absent">
+            <h3>Absent Today</h3>
+            <p id="statAbsent">0</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Recent Check-Ins Today</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Employee</th>
+                  <th>Check-In Time</th>
+                  <th>Distance</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="recentTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. EMPLOYEES VIEW -->
+      <section id="view-employees" class="view-section">
+        <div class="card">
+          <h3>Register New Employee</h3>
+          <div class="form-grid">
+            <div>
+              <label>Full Name</label>
+              <input type="text" id="empName" placeholder="Abebe Kebede">
+            </div>
+            <div>
+              <label>Email Address</label>
+              <input type="email" id="empEmail" placeholder="abebe@eams.com">
+            </div>
+            <div>
+              <label>Password</label>
+              <input type="password" id="empPass" placeholder="Create password">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="primary" onclick="addEmployee()">Register Employee</button>
+          </div>
+          <p id="empMsg" class="msg"></p>
+        </div>
+
+        <div class="card">
+          <h3>Registered Employees List</h3>
+          <div class="filter-bar">
+            <div class="filter-group">
+              <label>Search Employee by Name or Email</label>
+              <input type="text" id="searchEmpInput" placeholder="Type name or email..." onkeyup="filterEmployees()">
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Full Name</th>
+                  <th>Email</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="employeesTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. ANNOUNCEMENTS & DIRECT MESSAGES VIEW -->
+      <section id="view-announcements" class="view-section">
+        <div class="card">
+          <h3>Send Announcement or Direct Message</h3>
+          <div class="form-grid">
+            <div>
+              <label>Send To (Recipient)</label>
+              <select id="announceRecipient">
+                <option value="all">All Employees (Broadcast Announcement)</option>
+              </select>
+            </div>
+            <div>
+              <label>Subject / Title</label>
+              <input type="text" id="announceTitle" placeholder="e.g., Staff Meeting Tomorrow">
+            </div>
+            <div style="grid-column: 1 / -1;">
+              <label>Message Content</label>
+              <textarea id="announceBody" rows="3" placeholder="Write announcement or private message..."></textarea>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="primary" onclick="sendAnnouncement()">Send Message</button>
+          </div>
+          <p id="announceMsg" class="msg"></p>
+        </div>
+
+        <div class="card">
+          <h3>Sent Announcements & Direct Messages</h3>
+          <div class="msg-thread-list" id="sentAnnouncementsList"></div>
+        </div>
+      </section>
+
+      <!-- 4. LEAVE INBOX VIEW -->
+      <section id="view-leaves" class="view-section">
+        <div class="card">
+          <h3>Employee Permission & Leave Inbox</h3>
+          <div class="msg-thread-list" id="adminLeavesList"></div>
+        </div>
+      </section>
+
+      <!-- 5. GEOFENCE & SHIFT SETTINGS VIEW -->
+      <section id="view-geofence" class="view-section">
+        <div class="card">
+          <h3>Authorized Office Location, Radius & Shift Start Time</h3>
+          <div class="form-grid">
+            <div>
+              <label>Branch Name</label>
+              <input type="text" id="branchName">
+            </div>
+            <div>
+              <label>Allowed Radius (Meters)</label>
+              <input type="number" id="officeRadius">
+            </div>
+            <div>
+              <label>Latitude</label>
+              <input type="number" step="any" id="officeLat">
+            </div>
+            <div>
+              <label>Longitude</label>
+              <input type="number" step="any" id="officeLng">
+            </div>
+            <div>
+              <label>Shift Start Time (Ethiopia Local Time)</label>
+              <select id="shiftStartTime">
+                <option value="07:30">1:30 Morning ET (07:30 AM)</option>
+                <option value="08:00">2:00 Morning ET (08:00 AM)</option>
+                <option value="08:30" selected>2:30 Morning ET (08:30 AM)</option>
+                <option value="09:00">3:00 Morning ET (09:00 AM)</option>
+                <option value="09:30">3:30 Morning ET (09:30 AM)</option>
+                <option value="13:30">7:30 Afternoon ET (01:30 PM)</option>
+                <option value="14:00">8:00 Afternoon ET (02:00 PM)</option>
+              </select>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="secondary" onclick="useCurrentLocation()">Use My Current GPS Location</button>
+            <button class="primary" onclick="updateOffice()">Save Settings</button>
+          </div>
+          <p id="officeMsg" class="msg"></p>
+        </div>
+      </section>
+
+      <!-- 6. ATTENDANCE LOGS, 30-DAY REPORT & LOG CLEANUP VIEW -->
+      <section id="view-attendance" class="view-section">
+        <div class="card">
+          <h3 id="logsHeading">Attendance Records & Payroll Report</h3>
+          <div class="filter-bar">
+            <div class="filter-group">
+              <label>Search Employee</label>
+              <input type="text" id="searchLogName" placeholder="Employee name..." onkeyup="applyAttendanceFilters()">
+            </div>
+            <div class="filter-group">
+              <label>From Date</label>
+              <input type="date" id="filterFromDate" onchange="applyAttendanceFilters()">
+            </div>
+            <div class="filter-group">
+              <label>To Date</label>
+              <input type="date" id="filterToDate" onchange="applyAttendanceFilters()">
+            </div>
+            <button class="primary" onclick="filterLast30Days()">Last 30 Days</button>
+            <button class="reset-btn" onclick="resetAttendanceFilters()">All / Clear</button>
+            <button class="secondary" onclick="exportToCSV()">Export Excel / CSV</button>
+          </div>
+
+          <div class="filter-bar" style="background:#fef2f2; border-color:#fecaca;">
+            <div class="filter-group" style="max-width:220px;">
+              <label style="color:#991b1b;">Delete Logs Before Date</label>
+              <input type="date" id="deleteBeforeDate">
+            </div>
+            <button class="delete-btn" style="padding:10px 16px;" onclick="deleteAttendanceBefore()">Delete Old Logs</button>
+            <button class="delete-btn" style="padding:10px 16px; background:#991b1b;" onclick="clearAllAttendance()">Reset All Logs (Start Fresh)</button>
+            <button class="secondary" style="padding:10px 16px;" onclick="exportArchivedCSV()">Download Archived Excel</button>
+          </div>
+          <p id="deleteLogMsg" class="msg" style="margin-bottom:10px;"></p>
+          <p id="reportRangeSummary" style="font-size:13px; color:#475569; font-weight:600; margin-bottom:12px;"></p>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Employee</th>
+                  <th>Email</th>
+                  <th>Check-In</th>
+                  <th>Check-Out</th>
+                  <th>Distance</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="attendanceTable"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. ADMIN PROFILE & CHANGE PASSWORD VIEW -->
+      <section id="view-security" class="view-section">
+        <div class="card">
+          <h3>Update Admin Full Name</h3>
+          <div class="form-grid">
+            <div>
+              <label>New Full Name</label>
+              <input type="text" id="adminNewName" placeholder="Enter new admin name">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="primary" onclick="updateAdminName()">Save New Name</button>
+          </div>
+          <p id="adminNameMsg" class="msg"></p>
+        </div>
+
+        <div class="card">
+          <h3>Change Admin Password</h3>
+          <div class="form-grid">
+            <div>
+              <label>Current Password</label>
+              <input type="password" id="adminOldPass" placeholder="Enter current password">
+            </div>
+            <div>
+              <label>New Password</label>
+              <input type="password" id="adminNewPass" placeholder="Enter new password">
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="primary" onclick="changeAdminPassword()">Update Admin Password</button>
+          </div>
+          <p id="adminPassMsg" class="msg"></p>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script>
+    const user = JSON.parse(localStorage.getItem('eams_user'));
+    if (!user || user.role !== 'admin') {
+      window.location.href = '/index.html';
+    }
+    document.getElementById('adminName').innerText = user.full_name;
+
+    let allEmployees = [];
+    let allAttendance = [];
+    let filteredAttendance = [];
+
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('open');
+      document.getElementById('sidebarOverlay').classList.toggle('show');
+    }
+
+    function switchTab(viewId, title, element) {
+      document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+      document.getElementById('view-' + viewId).classList.add('active');
+      element.classList.add('active');
+      document.getElementById('pageTitle').innerText = title;
+      document.getElementById('notifDropdown').classList.remove('show');
+      document.getElementById('sidebar').classList.remove('open');
+      document.getElementById('sidebarOverlay').classList.remove('show');
+    }
+
+    function toggleNotifDropdown() {
+      document.getElementById('notifDropdown').classList.toggle('show');
+    }
+
+    function logout() {
+      localStorage.removeItem('eams_user');
+      window.location.href = '/index.html';
+    }
+
+    function formatShiftLabel(val) {
+      const map = {
+        '07:30': '1:30 Morning ET (07:30 AM)',
+        '08:00': '2:00 Morning ET (08:00 AM)',
+        '08:30': '2:30 Morning ET (08:30 AM)',
+        '09:00': '3:00 Morning ET (09:00 AM)',
+        '09:30': '3:30 Morning ET (09:30 AM)',
+        '13:30': '7:30 Afternoon ET (01:30 PM)',
+        '14:00': '8:00 Afternoon ET (02:00 PM)'
+      };
+      return map[val] || val;
+    }
+
+    function formatYMD(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    async function loadStats() {
+      const res = await fetch('/api/admin/stats');
+      const data = await res.json();
+      if (res.ok) {
+        document.getElementById('statTotal').innerText = data.totalEmployees;
+        document.getElementById('statPresent').innerText = data.presentToday;
+        document.getElementById('statLate').innerText = data.lateToday;
+        document.getElementById('statAbsent').innerText = data.absentToday;
+      }
+    }
+
+    async function loadOffice() {
+      const res = await fetch('/api/office');
+      const data = await res.json();
+      if (data.branch_name) {
+        document.getElementById('branchName').value = data.branch_name;
+        document.getElementById('officeLat').value = data.latitude;
+        document.getElementById('officeLng').value = data.longitude;
+        document.getElementById('officeRadius').value = data.allowed_radius;
+        const shift = data.shift_start_time || '08:30';
+        document.getElementById('shiftStartTime').value = shift;
+        document.getElementById('logsHeading').innerText = `Attendance Records & Payroll Report (Shift Start: ${formatShiftLabel(shift)})`;
+      }
+    }
+
+    function useCurrentLocation() {
+      if (!navigator.geolocation) return alert('GPS not supported');
+      navigator.geolocation.getCurrentPosition((pos) => {
+        document.getElementById('officeLat').value = pos.coords.latitude;
+        document.getElementById('officeLng').value = pos.coords.longitude;
+      }, () => alert('Please allow location access.'));
+    }
+
+    async function updateOffice() {
+      const msg = document.getElementById('officeMsg');
+      const shiftVal = document.getElementById('shiftStartTime').value || '08:30';
+      const body = {
+        branch_name: document.getElementById('branchName').value,
+        latitude: parseFloat(document.getElementById('officeLat').value),
+        longitude: parseFloat(document.getElementById('officeLng').value),
+        allowed_radius: parseInt(document.getElementById('officeRadius').value),
+        shift_start_time: shiftVal
+      };
+      const res = await fetch('/api/admin/office', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      msg.style.color = res.ok ? 'green' : 'red';
+      msg.innerText = data.message || data.error;
+      if (res.ok) {
+        document.getElementById('logsHeading').innerText = `Attendance Records & Payroll Report (Shift Start: ${formatShiftLabel(shiftVal)})`;
+      }
+    }
+
+    async function loadEmployees() {
+      const res = await fetch('/api/admin/employees');
+      allEmployees = await res.json();
+      renderEmployees(allEmployees);
+
+      const select = document.getElementById('announceRecipient');
+      select.innerHTML = '<option value="all">All Employees (Broadcast Announcement)</option>' +
+        allEmployees.map(emp => `<option value="${emp.id}">${emp.full_name} (${emp.email})</option>`).join('');
+    }
+
+    function renderEmployees(list) {
+      const tbody = document.getElementById('employeesTable');
+      tbody.innerHTML = list.map(emp => `
+        <tr>
+          <td>${emp.id}</td>
+          <td>${emp.full_name}</td>
+          <td>${emp.email}</td>
+          <td><button class="delete-btn" onclick="deleteEmployee(${emp.id})">Delete</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function filterEmployees() {
+      const q = document.getElementById('searchEmpInput').value.toLowerCase();
+      const filtered = allEmployees.filter(emp =>
+        emp.full_name.toLowerCase().includes(q) || emp.email.toLowerCase().includes(q)
+      );
+      renderEmployees(filtered);
+    }
+
+    async function deleteEmployee(id) {
+      if (!confirm('Are you sure you want to delete this employee?')) return;
+      await fetch(`/api/admin/employees/${id}`, { method: 'DELETE' });
+      loadStats();
+      loadEmployees();
+      loadAttendance();
+    }
+
+    async function addEmployee() {
+      const msg = document.getElementById('empMsg');
+      const body = {
+        full_name: document.getElementById('empName').value.trim(),
+        email: document.getElementById('empEmail').value.trim(),
+        password: document.getElementById('empPass').value.trim()
+      };
+      const res = await fetch('/api/admin/employees', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      msg.style.color = res.ok ? 'green' : 'red';
+      msg.innerText = data.message || data.error;
+      if (res.ok) {
+        document.getElementById('empName').value = '';
+        document.getElementById('empEmail').value = '';
+        document.getElementById('empPass').value = '';
+        loadStats();
+        loadEmployees();
+      }
+    }
+
+    async function sendAnnouncement() {
+      const msgEl = document.getElementById('announceMsg');
+      const body = {
+        recipient_id: document.getElementById('announceRecipient').value,
+        title: document.getElementById('announceTitle').value.trim(),
+        message: document.getElementById('announceBody').value.trim()
+      };
+      const res = await fetch('/api/admin/announcements', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      msgEl.style.color = res.ok ? 'green' : 'red';
+      msgEl.innerText = data.message || data.error;
+      if (res.ok) {
+        document.getElementById('announceTitle').value = '';
+        document.getElementById('announceBody').value = '';
+        loadAnnouncements();
+      }
+    }
+
+    async function loadAnnouncements() {
+      const res = await fetch('/api/admin/announcements');
+      const rows = await res.json();
+      const container = document.getElementById('sentAnnouncementsList');
+      if (rows.length === 0) {
+        container.innerHTML = '<p style="color:#64748b; font-size:14px;">No announcements or messages sent yet.</p>';
+        return;
+      }
+      container.innerHTML = rows.map(a => {
+        const targetBadge = a.recipient_name
+          ? `<span class="badge badge-direct">To: ${a.recipient_name}</span>`
+          : `<span class="badge badge-all">To: All Employees</span>`;
+        return `
+          <div class="thread-card announce">
+            <div class="thread-top">
+              <div>
+                <span class="thread-emp">${a.title}</span>
+                <span class="thread-dates" style="margin-left:8px;">${new Date(a.created_at).toLocaleString()}</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                ${targetBadge}
+                <button class="delete-btn" style="padding:4px 10px; font-size:11px;" onclick="deleteAnnouncement(${a.id})">Delete</button>
+              </div>
+            </div>
+            <div class="bubble-emp" style="margin-bottom:0;">${a.message}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function deleteAnnouncement(id) {
+      if (!confirm('Delete this announcement?')) return;
+      await fetch(`/api/admin/announcements/${id}`, { method: 'DELETE' });
+      loadAnnouncements();
+    }
+
+    async function loadAdminLeaves() {
+      const res = await fetch('/api/admin/leaves');
+      const rows = await res.json();
+
+      const pending = rows.filter(r => r.status === 'Pending');
+      const bellCount = document.getElementById('bellCount');
+      const sideBadge = document.getElementById('sidebarLeaveBadge');
+      const notifList = document.getElementById('notifList');
+
+      if (pending.length > 0) {
+        bellCount.style.display = 'inline-block';
+        bellCount.innerText = pending.length;
+        sideBadge.style.display = 'inline-block';
+        sideBadge.innerText = pending.length;
+        notifList.innerHTML = pending.map(p => `
+          <div class="notif-item" onclick="switchTab('leaves', 'Permission & Leave Inbox', document.getElementById('nav-leaves'))">
+            <b>${p.full_name}</b> &bull; ${p.leave_type}<br>
+            <span style="color:#64748b; font-size:12px;">${p.reason.substring(0, 45)}...</span>
+          </div>
+        `).join('');
+      } else {
+        bellCount.style.display = 'none';
+        sideBadge.style.display = 'none';
+        notifList.innerHTML = '<div style="padding:16px; text-align:center; color:#64748b; font-size:13px;">No pending messages</div>';
+      }
+
+      const container = document.getElementById('adminLeavesList');
+      if (rows.length === 0) {
+        container.innerHTML = '<p style="color:#64748b; font-size:14px;">No leave requests received yet.</p>';
+        return;
+      }
+
+      container.innerHTML = rows.map(l => {
+        const badgeClass = l.status === 'Approved' ? 'badge-approved' : (l.status === 'Rejected' ? 'badge-rejected' : 'badge-pending');
+        const pendingClass = l.status === 'Pending' ? 'pending' : '';
+        const adminBoxClass = l.status === 'Rejected' ? 'bubble-admin rejected' : 'bubble-admin';
+
+        const actionArea = l.status === 'Pending'
+          ? `<div class="reply-box">
+               <input type="text" id="reply-${l.id}" placeholder="Write a response message to ${l.full_name}...">
+               <button class="approve-btn" onclick="updateLeaveStatus(${l.id}, 'Approved')">Approve & Send</button>
+               <button class="reject-btn" onclick="updateLeaveStatus(${l.id}, 'Rejected')">Reject & Send</button>
+             </div>`
+          : `<div class="${adminBoxClass}">
+               <b>Admin Reply (${l.status}):</b> ${l.admin_reply && l.admin_reply !== '-' ? l.admin_reply : 'Processed without extra comment.'}
+             </div>`;
+
+        return `
+          <div class="thread-card ${pendingClass}">
+            <div class="thread-top">
+              <div>
+                <span class="thread-emp">${l.full_name}</span>
+                <span style="color:#64748b; font-size:13px; margin-left:6px;">(${l.leave_type})</span>
+                <span class="thread-dates" style="margin-left:8px;">${new Date(l.start_date).toLocaleDateString()} &rarr; ${new Date(l.end_date).toLocaleDateString()}</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span class="badge ${badgeClass}">${l.status}</span>
+                <button class="delete-btn" style="padding:4px 10px; font-size:11px;" onclick="deleteLeave(${l.id})">Delete</button>
+              </div>
+            </div>
+            <div class="bubble-emp">${l.reason}</div>
+            ${actionArea}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function deleteLeave(id) {
+      if (!confirm('Delete this message permanently?')) return;
+      await fetch(`/api/leaves/${id}`, { method: 'DELETE' });
+      loadAdminLeaves();
+    }
+
+    async function updateLeaveStatus(id, status) {
+      const replyInput = document.getElementById(`reply-${id}`);
+      const admin_reply = replyInput ? replyInput.value.trim() : '-';
+      await fetch(`/api/admin/leaves/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status, admin_reply })
+      });
+      loadAdminLeaves();
+    }
+
+    async function loadAttendance() {
+      const res = await fetch('/api/admin/attendance');
+      allAttendance = await res.json();
+      filteredAttendance = allAttendance;
+      renderAttendanceTable(filteredAttendance);
+
+      const recentBody = document.getElementById('recentTable');
+      recentBody.innerHTML = allAttendance.slice(0, 5).map(r => {
+        const badgeClass = r.status === 'Late' ? 'badge-late' : 'badge-ontime';
+        return `
+          <tr>
+            <td>${r.full_name}</td>
+            <td>${new Date(r.check_in_time).toLocaleString()}</td>
+            <td>${r.distance_meters}m</td>
+            <td><span class="badge ${badgeClass}">${r.status}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderAttendanceTable(rows) {
+      const tbody = document.getElementById('attendanceTable');
+      tbody.innerHTML = rows.map(r => {
+        const badgeClass = r.status === 'Late' ? 'badge-late' : 'badge-ontime';
+        return `
+          <tr>
+            <td>${r.full_name}</td>
+            <td>${r.email}</td>
+            <td>${new Date(r.check_in_time).toLocaleString()}</td>
+            <td>${r.check_out_time ? new Date(r.check_out_time).toLocaleString() : 'Active'}</td>
+            <td>${r.distance_meters}m</td>
+            <td><span class="badge ${badgeClass}">${r.status}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function filterLast30Days() {
+      const today = new Date();
+      const past30 = new Date();
+      past30.setDate(today.getDate() - 30);
+
+      document.getElementById('filterFromDate').value = formatYMD(past30);
+      document.getElementById('filterToDate').value = formatYMD(today);
+      applyAttendanceFilters();
+    }
+
+    function applyAttendanceFilters() {
+      const nameQuery = document.getElementById('searchLogName').value.toLowerCase();
+      const fromDate = document.getElementById('filterFromDate').value;
+      const toDate = document.getElementById('filterToDate').value;
+
+      filteredAttendance = allAttendance.filter(r => {
+        const matchesName = r.full_name.toLowerCase().includes(nameQuery);
+        const recordDate = formatYMD(new Date(r.check_in_time));
+
+        let matchesFrom = true;
+        let matchesTo = true;
+        if (fromDate) matchesFrom = (recordDate >= fromDate);
+        if (toDate) matchesTo = (recordDate <= toDate);
+
+        return matchesName && matchesFrom && matchesTo;
+      });
+
+      const summaryEl = document.getElementById('reportRangeSummary');
+      if (fromDate || toDate) {
+        summaryEl.innerText = `Showing ${filteredAttendance.length} record(s) from ${fromDate || 'Beginning'} to ${toDate || 'Today'}`;
+      } else {
+        summaryEl.innerText = `Showing all ${filteredAttendance.length} record(s)`;
+      }
+
+      renderAttendanceTable(filteredAttendance);
+    }
+
+    function resetAttendanceFilters() {
+      document.getElementById('searchLogName').value = '';
+      document.getElementById('filterFromDate').value = '';
+      document.getElementById('filterToDate').value = '';
+      document.getElementById('reportRangeSummary').innerText = '';
+      filteredAttendance = allAttendance;
+      renderAttendanceTable(filteredAttendance);
+    }
+
+    function downloadRowsAsCSV(rows, filePrefix) {
+      if (!rows || rows.length === 0) return;
+      const headers = ['Employee Name', 'Email', 'Check-In Time', 'Check-Out Time', 'Distance (m)', 'Status'];
+      const csvRows = [headers.join(',')];
+      rows.forEach(r => {
+        const checkIn = `"${new Date(r.check_in_time).toLocaleString()}"`;
+        const checkOut = r.check_out_time ? `"${new Date(r.check_out_time).toLocaleString()}"` : '"Active"';
+        csvRows.push([`"${r.full_name}"`, `"${r.email}"`, checkIn, checkOut, r.distance_meters, `"${r.status}"`].join(','));
+      });
+      const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${filePrefix}_${new Date().toISOString().split('T')[0]}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportToCSV() {
+      if (filteredAttendance.length === 0) {
+        alert('No records available to export.');
+        return;
+      }
+      downloadRowsAsCSV(filteredAttendance, 'EAMS_Payroll_Attendance');
+    }
+
+    async function deleteAttendanceBefore() {
+      const beforeDate = document.getElementById('deleteBeforeDate').value;
+      const msgEl = document.getElementById('deleteLogMsg');
+      if (!beforeDate) return alert('Please select a date first.');
+      if (!confirm(`Clear logs before ${beforeDate} from dashboard? (A backup Excel will be downloaded & kept in Archive)`)) return;
+
+      const toBackup = allAttendance.filter(r => formatYMD(new Date(r.check_in_time)) < beforeDate);
+      downloadRowsAsCSV(toBackup, `EAMS_Backup_Before_${beforeDate}`);
+
+      const res = await fetch(`/api/admin/attendance?beforeDate=${beforeDate}`, { method: 'DELETE' });
+      const data = await res.json();
+      msgEl.style.color = res.ok ? 'green' : 'red';
+      msgEl.innerText = data.message || data.error;
+      if (res.ok) {
+        document.getElementById('deleteBeforeDate').value = '';
+        loadStats();
+        loadAttendance();
+      }
+    }
+
+    async function clearAllAttendance() {
+      const msgEl = document.getElementById('deleteLogMsg');
+      if (!confirm('Clear all dashboard logs and start fresh? (A backup Excel will be downloaded & saved in Archive)')) return;
+
+      downloadRowsAsCSV(allAttendance, 'EAMS_Backup_Full_Period');
+
+      const res = await fetch('/api/admin/attendance', { method: 'DELETE' });
+      const data = await res.json();
+      msgEl.style.color = res.ok ? 'green' : 'red';
+      msgEl.innerText = data.message || data.error;
+      if (res.ok) {
+        loadStats();
+        loadAttendance();
+      }
+    }
+
+    async function exportArchivedCSV() {
+      const res = await fetch('/api/admin/attendance?archived=true');
+      const archivedRows = await res.json();
+      if (archivedRows.length === 0) {
+        alert('No archived records found yet.');
+        return;
+      }
+      downloadRowsAsCSV(archivedRows, 'EAMS_Permanent_Archive');
+    }
+
+    async function updateAdminName() {
+      const msgEl = document.getElementById('adminNameMsg');
+      const newFullName = document.getElementById('adminNewName').value.trim();
+      if (!newFullName) return alert('Please enter a new name.');
+
+      const res = await fetch('/api/admin/update-profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: user.id, newFullName })
+      });
+      const data = await res.json();
+      msgEl.style.color = res.ok ? 'green' : 'red';
+      msgEl.innerText = data.message || data.error;
+
+      if (res.ok) {
+        user.full_name = data.full_name;
+        localStorage.setItem('eams_user', JSON.stringify(user));
+        document.getElementById('adminName').innerText = data.full_name;
+        document.getElementById('adminNewName').value = '';
+      }
+    }
+
+    async function changeAdminPassword() {
+      const msgEl = document.getElementById('adminPassMsg');
+      const oldPassword = document.getElementById('adminOldPass').value.trim();
+      const newPassword = document.getElementById('adminNewPass').value.trim();
+
+      const res = await fetch('/api/admin/change-password', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: user.id, oldPassword, newPassword })
+      });
+      const data = await res.json();
+      msgEl.style.color = res.ok ? 'green' : 'red';
+      msgEl.innerText = data.message || data.error;
+
+      if (res.ok) {
+        document.getElementById('adminOldPass').value = '';
+        document.getElementById('adminNewPass').value = '';
+      }
+    }
+
+    setInterval(loadAdminLeaves, 15000);
+
+    loadStats();
+    loadOffice();
+    loadEmployees();
+    loadAnnouncements();
+    loadAdminLeaves();
+    loadAttendance();
+  </script>
+</body>
+</html>
+
 
